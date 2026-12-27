@@ -15,7 +15,7 @@ const evaluate = async expression => {
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: "http://localhost:3000" }); await pause(2500);
+  await send("Page.navigate", { url: process.env.CHECK_BASE_URL || "http://localhost:3000" }); await pause(2500);
   await evaluate(`(() => {
     window.__requests = [];
     const originalFetch = window.fetch;
@@ -66,9 +66,26 @@ try {
   await evaluate("document.getElementById('text-tab-2').click()"); await pause(200);
   assert.equal(await evaluate("document.querySelector('.selected-text p').lang"),"si");
   assert.match(await evaluate("document.querySelector('.selected-text p').textContent"),/[\u0D80-\u0DFF]/);
+  await evaluate(`(() => {
+    window.fetch = (url, options) => new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+    document.querySelector('.text-submit .primary-button').click();
+  })()`); await pause(250);
+  await evaluate("[...document.querySelectorAll('.text-scanner button')].find(b=>b.textContent.includes('Cancel scan')).click()"); await pause(250);
+  assert.match(await evaluate("document.querySelector('.text-scanner [role=alert]').textContent"), /Scan stopped/);
+  await evaluate("[...document.querySelectorAll('.text-scanner button')].find(b=>b.textContent.includes('Clear photo')).click()"); await pause(250);
+  assert.equal(await evaluate("document.querySelector('.text-submit .primary-button').disabled"), true);
+  await evaluate("document.querySelector('[aria-label=Discover]').click()"); await pause(250);
+  await evaluate(`(() => {
+    window.__cameraStopped = false;
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { window.__resolveCamera = () => resolve({getTracks:()=>[{stop:()=>window.__cameraStopped=true}]}); });
+    [...document.querySelectorAll('button')].find(b=>b.textContent.includes('Open camera')).click();
+  })()`); await pause(250);
+  await evaluate("document.querySelector('[aria-label=\"Text scan\"]').click()"); await pause(250);
+  await evaluate("window.__resolveCamera()"); await pause(250);
+  assert.equal(await evaluate("window.__cameraStopped"), true);
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 1000, deviceScaleFactor: 1, mobile: true }); await pause(300);
   const dimensions = await evaluate("({viewport:innerWidth,content:document.documentElement.scrollWidth})");
   assert.equal(dimensions.viewport, dimensions.content);
   assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.sidebar .nav-item')).fontSize)>0"));
-  console.log(JSON.stringify({ previewBeforeScan: true, speechControls: 3, detailsPanel: true, selectedCropSent: true, separateTextSection: true, translationTabs: 4, mobileLabels: true, mobileFits: true }));
+  console.log(JSON.stringify({ previewBeforeScan: true, speechControls: 3, detailsPanel: true, selectedCropSent: true, separateTextSection: true, translationTabs: 4, cancelTextScan: true, clearTextPhoto: true, cameraStoppedAfterNavigation: true, mobileLabels: true, mobileFits: true }));
 } finally { ws.close(); }

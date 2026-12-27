@@ -16,6 +16,7 @@ export default function Home() {
   const scanAbort = useRef<AbortController | null>(null);
   const resultsPanel = useRef<HTMLElement>(null);
   const mounted = useRef(true);
+  const cameraRequest = useRef(0);
   const [camera, setCamera] = useState(false);
   const [starting, setStarting] = useState(false);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
@@ -32,11 +33,13 @@ export default function Home() {
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; stream.current?.getTracks().forEach(track => track.stop()); scanAbort.current?.abort(); };
+    return () => { mounted.current = false; cameraRequest.current++; stream.current?.getTracks().forEach(track => track.stop()); scanAbort.current?.abort(); };
   }, []);
 
   useEffect(() => {
     if (tab !== "Discover") {
+      cameraRequest.current++;
+      setStarting(false);
       scanAbort.current?.abort();
       stream.current?.getTracks().forEach(track => track.stop());
       stream.current = null;
@@ -45,6 +48,8 @@ export default function Home() {
   }, [tab]);
 
   function stopCamera() {
+    cameraRequest.current++;
+    setStarting(false);
     stream.current?.getTracks().forEach(track => track.stop());
     stream.current = null;
     setCamera(false);
@@ -52,19 +57,22 @@ export default function Home() {
 
   async function startCamera(direction = facing) {
     if (starting) return;
-    setStarting(true); setError("");
+    setError("");
     stopCamera();
+    setStarting(true);
+    const request = cameraRequest.current;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires HTTPS or localhost and a supported browser.");
       const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: direction }, width: { ideal: 1280 } }, audio: false });
-      if (!mounted.current) { media.getTracks().forEach(track => track.stop()); return; }
+      if (!mounted.current || request !== cameraRequest.current) { media.getTracks().forEach(track => track.stop()); return; }
       stream.current = media;
       setCamera(true); setImage(""); setSourceImage(""); setResult(null);
       if (video.current) { video.current.srcObject = media; await video.current.play(); }
     } catch (cause) {
+      if (!mounted.current || request !== cameraRequest.current) return;
       stopCamera();
       setError(cause instanceof DOMException && cause.name === "NotAllowedError" ? "Camera permission was denied. Allow camera access in your browser, or upload a photo." : cause instanceof DOMException && cause.name === "NotFoundError" ? "No camera was found. You can upload a photo instead." : cause instanceof Error ? cause.message : "Unable to open your camera.");
-    } finally { setStarting(false); }
+    } finally { if (mounted.current && request === cameraRequest.current) setStarting(false); }
   }
 
   async function identify(source: string) {

@@ -14,7 +14,7 @@ export function geminiRequest(image: string, mode: "object" | "text" = "object")
 }
 
 export function geminiError(status: number, reason?: string) {
-  if (reason === "API_KEY_INVALID" || reason === "API_KEY_EXPIRED" || status === 401) return "Gemini rejected the API key. Check GEMINI_API_KEY in .env.local and restart the server.";
+  if (reason === "API_KEY_INVALID" || reason === "API_KEY_EXPIRED" || status === 401) return "Gemini rejected the API key. Update GEMINI_API_KEY in the server environment and redeploy, or restart the local server.";
   if (status === 403) return "Gemini access was denied. Check the key restrictions, Generative Language API enablement, and account/region access.";
   if (status === 404) return "The Gemini model is unavailable. Check GEMINI_MODEL and this account's model access.";
   if (status === 429) return "Gemini quota or rate limit reached. Check Google AI Studio usage and quota, then try again when access is available.";

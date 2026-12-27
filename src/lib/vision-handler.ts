@@ -9,7 +9,7 @@ const error = (message: string, status: number) => NextResponse.json({ error: me
 export async function handleVisionRequest(request: NextRequest, mode: "object" | "text") {
   if (!isSameOrigin(request.headers.get("origin"), request.headers.get("host"), request.nextUrl.protocol)) return error("Cross-origin requests are not allowed.", 403);
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return error("Add your Gemini API key to GEMINI_API_KEY in .env.local and restart the server. An OpenAI key cannot be used for Gemini.", 503);
+  if (!key) return error("Recognition is not configured. Set GEMINI_API_KEY in the server environment and redeploy, or restart the local server.", 503);
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) return error("GEMINI_MODEL must be a valid Gemini model ID.", 503);
   try {
